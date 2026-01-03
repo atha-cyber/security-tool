@@ -1,0 +1,115 @@
+import os
+import sys
+import subprocess
+import ctypes
+import tkinter as tk
+from tkinter import messagebox, font
+
+def is_admin():
+    """Mengecek apakah script berjalan dengan hak akses Administrator."""
+    try:
+        return ctypes.windll.shell32.IsUserAnAdmin()
+    except:
+        return False
+
+def run_cmd(command):
+    """Menjalankan perintah shell tanpa memunculkan jendela hitam CMD."""
+    try:
+        # CREATE_NO_WINDOW = 0x08000000 untuk menyembunyikan jendela konsol
+        subprocess.run(command, shell=True, check=True, creationflags=0x08000000)
+        return True
+    except Exception as e:
+        print(f"Error: {e}")
+        return False
+
+class SecurityApp:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Security Controller v1.0")
+        self.root.geometry("450x350")
+        self.root.configure(bg="#1e293b") # Warna latar gelap modern
+        
+        # Font settings
+        self.header_font = font.Font(family="Helvetica", size=16, weight="bold")
+        self.btn_font = font.Font(family="Helvetica", size=10, weight="bold")
+        self.status_font = font.Font(family="Helvetica", size=9)
+
+        # UI Elements
+        self.setup_ui()
+
+    def setup_ui(self):
+        # Header
+        header = tk.Label(self.root, text="SECURITY CONTROLLER", 
+                         font=self.header_font, fg="#38bdf8", bg="#1e293b")
+        header.pack(pady=20)
+
+        # Status Label
+        self.status_label = tk.Label(self.root, text="Status: Ready", 
+                                    font=self.status_font, fg="#94a3b8", bg="#1e293b")
+        self.status_label.pack(pady=5)
+
+        # Container for Buttons
+        btn_container = tk.Frame(self.root, bg="#1e293b")
+        btn_container.pack(pady=20)
+
+        # Disable Button
+        self.disable_btn = tk.Button(btn_container, text="OFF: DISABLE ALL PROTECTIONS", 
+                                    command=self.disable_security, width=30, height=2,
+                                    bg="#ef4444", fg="white", activebackground="#dc2626",
+                                    activeforeground="white", relief="flat", font=self.btn_font)
+        self.disable_btn.pack(pady=10)
+
+        # Enable Button
+        self.enable_btn = tk.Button(btn_container, text="ON: ENABLE ALL PROTECTIONS", 
+                                   command=self.enable_security, width=30, height=2,
+                                   bg="#10b981", fg="white", activebackground="#059669",
+                                   activeforeground="white", relief="flat", font=self.btn_font)
+        self.enable_btn.pack(pady=10)
+
+        # Information Footer
+        footer = tk.Label(self.root, text="Catatan: Matikan 'Tamper Protection' di pengaturan Windows\n jika tombol ini tidak merespon.", 
+                         font=("Helvetica", 8), fg="#64748b", bg="#1e293b", justify="center")
+        footer.pack(side="bottom", pady=20)
+
+    def disable_security(self):
+        self.status_label.config(text="Sedang mematikan sistem keamanan...", fg="#fbbf24")
+        self.root.update()
+
+        # Command to disable Defender and Firewall
+        defender_cmd = 'powershell -Command "Set-MpPreference -DisableRealtimeMonitoring $true"'
+        firewall_cmd = 'netsh advfirewall set allprofiles state off'
+        
+        success_def = run_cmd(defender_cmd)
+        success_fire = run_cmd(firewall_cmd)
+
+        if success_def and success_fire:
+            self.status_label.config(text="Status: PROTEKSI NONAKTIF", fg="#ef4444")
+            messagebox.showwarning("Security Alert", "Semua sistem keamanan telah dimatikan.\nSegera nyalakan kembali setelah selesai.")
+        else:
+            self.status_label.config(text="Status: GAGAL (Cek Tamper Protection)", fg="#f87171")
+
+    def enable_security(self):
+        self.status_label.config(text="Sedang mengaktifkan sistem keamanan...", fg="#fbbf24")
+        self.root.update()
+
+        # Command to enable Defender and Firewall
+        defender_cmd = 'powershell -Command "Set-MpPreference -DisableRealtimeMonitoring $false"'
+        firewall_cmd = 'netsh advfirewall set allprofiles state on'
+        
+        success_def = run_cmd(defender_cmd)
+        success_fire = run_cmd(firewall_cmd)
+
+        if success_def and success_fire:
+            self.status_label.config(text="Status: PROTEKSI AKTIF (NORMAL)", fg="#10b981")
+            messagebox.showinfo("Security Info", "Semua sistem keamanan telah diaktifkan kembali.")
+        else:
+            self.status_label.config(text="Status: GAGAL MENGAKTIFKAN", fg="#f87171")
+
+if __name__ == "__main__":
+    if is_admin():
+        root = tk.Tk()
+        app = SecurityApp(root)
+        root.mainloop()
+    else:
+        # Re-run the script with admin rights
+        ctypes.windll.shell32.ShellExecuteW(None, "runas", sys.executable, " ".join(sys.argv), None, 1)
